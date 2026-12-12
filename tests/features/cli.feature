@@ -105,6 +105,38 @@ Feature: CLI updater
     And maintenance mode should be off
     And upgrade is not required
 
+  Scenario Outline: Reject non-XML content types
+    Given the current installed version is 26.0.0
+    And the update server returns 200 with content type "<type>" and body "<body>"
+    When the CLI updater is run
+    Then the return code should not be 0
+    And the output should contain "Update server returned unexpected Content-Type"
+    And the installed version should be 26.0.0
+    And maintenance mode should be off
+    And upgrade is not required
+
+    Examples:
+      | type             | body         |
+      | text/html        | <nextcloud/> |
+      | application/json | <nextcloud/> |
+      | missing          | <nextcloud/> |
+
+  Scenario Outline: Accept XML and empty update responses
+    Given the current installed version is 26.0.0
+    And the update server returns <status> with content type "<type>" and body "<body>"
+    When the CLI updater is run successfully
+    Then the output should contain "No update available"
+    And the installed version should be 26.0.0
+    And maintenance mode should be off
+    And upgrade is not required
+
+    Examples:
+      | status | type                           | body         |
+      | 200    | application/xml; charset=UTF-8 | <nextcloud/> |
+      | 200    | TEXT/XML                       | <nextcloud/> |
+      | 200    | text/html                      | empty        |
+      | 204    | missing                        | empty        |
+
   Scenario: Update server is unreachable - 26.0.0
     Given the current installed version is 26.0.0
     And the update server is unreachable
