@@ -26,6 +26,9 @@ test: test/vendor
 test-cli: test/vendor
 	cd tests && ../vendor/bin/behat features/cli.feature
 
+test-web:
+	node --test tests/web-response.test.js
+
 test-stable26: test/vendor
 	cd tests && ../vendor/bin/behat features/stable26.feature
 

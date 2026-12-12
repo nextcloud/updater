@@ -281,6 +281,7 @@ The available test targets are:
 |---|---|
 | `make test` | Runs all Behat feature tests |
 | `make test-cli` | Runs only the CLI updater tests (`features/cli.feature`) |
+| `make test-web` | Tests web updater response handling (requires Node.js 18 or newer) |
 | `make test-stable26` | Tests update path for stable26 |
 | `make test-stable27` | Tests update path for stable27 |
 | `make test-stable31` | Tests update path for stable31 |

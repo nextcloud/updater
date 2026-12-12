@@ -44,6 +44,9 @@ jobs:
       - name: test-user.ini
         run: make test-user.ini
 
+      - name: test-web
+        run: make test-web
+
   summary:
     runs-on: ubuntu-latest
     needs: test-various
