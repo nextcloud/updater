@@ -614,6 +614,12 @@ class Updater {
 			return [];
 		}
 
+		$contentType = curl_getinfo($curl, CURLINFO_CONTENT_TYPE);
+		$mediaType = is_string($contentType) ? strtolower(trim(explode(';', $contentType, 2)[0])) : '';
+		if (!in_array($mediaType, ['application/xml', 'text/xml'], true)) {
+			throw new \Exception('Update server returned unexpected Content-Type');
+		}
+
 		libxml_use_internal_errors(true);
 		try {
 			$xml = simplexml_load_string($response);

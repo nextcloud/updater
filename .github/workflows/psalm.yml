@@ -46,7 +46,10 @@ jobs:
           composer i
 
       - name: Check for vulnerable PHP dependencies
-        run: composer require --dev roave/security-advisories:dev-latest
+        run: |
+          # Check the runner's PHP version, not the minimum compatibility target.
+          composer config platform.php "$(php -r 'echo PHP_VERSION;')"
+          composer require --dev roave/security-advisories:dev-latest
 
       - name: Run coding standards check
         run: composer run psalm -- --threads=1 --monochrome --no-progress --output-format=github

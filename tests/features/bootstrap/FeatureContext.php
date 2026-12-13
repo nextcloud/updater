@@ -720,6 +720,25 @@ EOF;
 	}
 
 	/**
+	 * @Given the update server returns :statusCode with content type :contentType and body :body
+	 */
+	public function theUpdateServerReturnsResponse(int $statusCode, string $contentType, string $body): void {
+		if ($this->skipIt) {
+			return;
+		}
+
+		$this->runUpdateServer();
+
+		$header = $contentType === 'missing'
+			? 'ini_set("default_mimetype", ""); header_remove("Content-Type");'
+			: 'header(' . var_export('Content-Type: ' . $contentType, true) . ');';
+		$content = '<?php http_response_code(' . $statusCode . '); '
+			. $header
+			. ' echo ' . var_export($body === 'empty' ? '' : $body, true) . ';';
+		file_put_contents($this->updateServerDir . 'index.php', $content);
+	}
+
+	/**
 	 * @Given the update server is unreachable
 	 */
 	public function theUpdateServerIsUnreachable() {

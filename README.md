@@ -61,6 +61,8 @@ No special configuration parameters are generally required for the Updater. Ther
 * [`updater.release.channel`](https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/config_sample_php_parameters.html#updater-release-channel)
 * [`maintenance`](https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/config_sample_php_parameters.html#id1)
 
+Custom update servers must return `application/xml` or `text/xml` for non-empty responses; an empty response indicates no update is available.
+
 There are also some which are set automatically and not generally meant to be manually adjusted:
 
 * [`version`](https://docs.nextcloud.com/server/latest/admin_manual/configuration_server/config_sample_php_parameters.html#version)
