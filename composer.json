@@ -25,6 +25,7 @@
 		"lint": "find . -name \\*.php -not -path './vendor*' -not -path './build/*' -not -path './node_modules/*' -print0 | xargs -0 -n1 php -l",
 		"psalm": "psalm --threads=$(nproc)",
 		"psalm:ci": "psalm --threads=1",
+		"test:unit": "phpunit",
 		"psalm:fix": "- --issues=InvalidReturnType,InvalidNullableReturnType,MissingParamType,InvalidFalsableReturnType",
 		"rector": "rector && composer run cs:fix"
 	},
