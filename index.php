@@ -2152,11 +2152,19 @@ $updater->logVersion();
 			httpRequest.open('POST', window.location.href);
 			httpRequest.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
 			httpRequest.setRequestHeader('X-Updater-Auth', document.getElementById('updater-access-key').value);
-			httpRequest.onerror = function () {
+
+			function reportUnconfirmedOutcome(message, details) {
 				callback({
 					proceed: false,
-					response: 'Network error while contacting the updater. The update may still be running on the server; check its status before retrying.',
+					response: message + ' The update may still be running on the server. Reload this page to check its status before continuing.',
+					detailedResponseText: details,
 				});
+				// The step callback shows Retry for ordinary failures.
+				document.getElementById('retryUpdateButton').classList.add('hidden');
+			}
+
+			httpRequest.onerror = function () {
+				reportUnconfirmedOutcome('Network error while contacting the updater.');
 			};
 			httpRequest.onload = function () {
 				var data;
@@ -2182,11 +2190,7 @@ $updater->logVersion();
 					? 'Syntax error or unexpected response from server.'
 					: 'Unexpected HTTP status from server: ' + httpRequest.status +
 						(httpRequest.statusText ? ' ' + httpRequest.statusText : '') + '.';
-				callback({
-					proceed: false,
-					response: message,
-					detailedResponseText: httpRequest.responseText,
-				});
+				reportUnconfirmedOutcome(message, httpRequest.responseText);
 			};
 			httpRequest.send("step="+number);
 		}

@@ -15,7 +15,7 @@ function updater() {
 	const requests = [];
 	function element(id) {
 		if (!elements.has(id)) {
-			const classes = new Set();
+			const classes = new Set(id === 'retryUpdateButton' ? ['hidden'] : []);
 			const output = { innerHTML: '', classList: { add() {}, remove() {} } };
 			elements.set(id, {
 				value: id === 'updater-step-start' ? '0' : 'secret',
@@ -70,6 +70,7 @@ test('structured string errors are displayed without absent or empty details', (
 	context.performStep(3, context.performStepCallbacks[3]);
 	requests[0].respond(500, JSON.stringify({ proceed: false, response: 'Cannot <write>' }));
 	assert.equal(element('step-backup').output.innerHTML, 'Cannot &lt;write&gt;');
+	assert.equal(element('retryUpdateButton').classList.contains('hidden'), false);
 	assert.equal(context.errorResponse({ response: 'Error', detailedResponseText: '' }), 'Error');
 	assert.match(context.errorResponse({ response: 'Error', detailedResponseText: '<trace>' }), /&lt;trace&gt;/);
 });
@@ -89,6 +90,7 @@ test('invalid JSON and invalid response shapes report escaped details', () => {
 		requests[0].respond(200, body);
 		assert.match(element('step-check-files').output.innerHTML, /unexpected response/i);
 		assert.match(element('step-check-files').output.innerHTML, /Show detailed response/);
+		assert.equal(element('retryUpdateButton').classList.contains('hidden'), true);
 		assert.equal(requests.length, 1);
 	}
 });
@@ -100,12 +102,14 @@ test('callback exceptions are not mistaken for JSON parsing errors', () => {
 	assert.equal(requests.length, 1);
 });
 
-test('unstructured HTTP errors report status and escape the response', () => {
+test('a gateway timeout reports status, escapes details and requires a reload', () => {
 	const { context, element, requests } = updater();
 	context.startUpdate();
-	requests[0].respond(502, '<bad gateway>', 'Bad Gateway');
-	assert.match(element('step-check-files').output.innerHTML, /502 Bad Gateway/);
-	assert.match(element('step-check-files').output.innerHTML, /&lt;bad gateway&gt;/);
+	requests[0].respond(504, '<gateway timeout>', 'Gateway Timeout');
+	assert.match(element('step-check-files').output.innerHTML, /504 Gateway Timeout/);
+	assert.match(element('step-check-files').output.innerHTML, /&lt;gateway timeout&gt;/);
+	assert.match(element('step-check-files').output.innerHTML, /Reload this page to check its status/);
+	assert.equal(element('retryUpdateButton').classList.contains('hidden'), true);
 	assert.equal(requests.length, 1);
 });
 
@@ -117,7 +121,7 @@ test('an HTTP error cannot be treated as a successful step', () => {
 	assert.equal(requests.length, 1);
 });
 
-test('network failures are reported once and warn before retrying', () => {
+test('network failures are reported once and require a reload', () => {
 	const { context, element, requests } = updater();
 	context.startUpdate();
 	const request = requests[0];
@@ -127,8 +131,9 @@ test('network failures are reported once and warn before retrying', () => {
 	request.onerror();
 	const output = element('step-check-files').output.innerHTML;
 	assert.equal((output.match(/Network error/g) || []).length, 1);
-	assert.match(output, /check its status before retrying/);
+	assert.match(output, /Reload this page to check its status/);
 	assert.doesNotMatch(output, /HTTP status/);
+	assert.equal(element('retryUpdateButton').classList.contains('hidden'), true);
 	assert.equal(requests.length, 1);
 });
 
