@@ -616,6 +616,15 @@ $updater->logVersion();
 			return s.toString().split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;').split('\'').join('&#039;');
 		}
 
+		function errorResponse(response) {
+			var text = escapeHTML(response.response);
+			if (typeof response.detailedResponseText === 'string' && response.detailedResponseText !== '') {
+				text += '<br><details><summary>Show detailed response</summary><pre><code>' +
+					escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+			}
+			return text;
+		}
+
 		var done = false;
 		var started = false;
 		var updaterStepStart = parseInt(document.getElementById('updater-step-start').value);
@@ -682,28 +691,45 @@ $updater->logVersion();
 			httpRequest.open('POST', window.location.href);
 			httpRequest.setRequestHeader('Content-type', 'application/x-www-form-urlencoded');
 			httpRequest.setRequestHeader('X-Updater-Auth', document.getElementById('updater-access-key').value);
-			httpRequest.onreadystatechange = function () {
-				if (httpRequest.readyState != 4) { // 4 - request done
+
+			function reportUnconfirmedOutcome(message, details) {
+				callback({
+					proceed: false,
+					response: message + ' The update may still be running on the server. Reload this page to check its status before continuing.',
+					detailedResponseText: details,
+				});
+				// The step callback shows Retry for ordinary failures.
+				document.getElementById('retryUpdateButton').classList.add('hidden');
+			}
+
+			httpRequest.onerror = function () {
+				reportUnconfirmedOutcome('Network error while contacting the updater.');
+			};
+			httpRequest.onload = function () {
+				var data;
+				try {
+					data = JSON.parse(httpRequest.responseText);
+				} catch (error) {
+					// Invalid JSON is reported below with the raw response.
+				}
+				var validResponse = data !== null && typeof data === 'object' && !Array.isArray(data) &&
+					typeof data.proceed === 'boolean' &&
+					(data.proceed || typeof data.response === 'string' ||
+						((number === 1 || number === 2) && Array.isArray(data.response) &&
+							data.response.every(function (item) { return typeof item === 'string'; })));
+
+				if (validResponse && (httpRequest.status === 200 || data.proceed === false)) {
+					if (data.proceed === false && data.response === '') {
+						data.response = 'The updater reported an error without a message.';
+					}
+					callback(data);
 					return;
 				}
-
-				if (httpRequest.status != 200) {
-					// failure
-				}
-
-				if(httpRequest.responseText.substr(0,1) !== '{') {
-					// it seems that this is not a JSON object
-					var response = {
-						processed: false,
-						response: 'Parsing response failed.',
-						detailedResponseText: httpRequest.responseText,
-					};
-					callback(response);
-				} else {
-					// parse JSON
-					callback(JSON.parse(httpRequest.responseText));
-				}
-
+				var message = httpRequest.status === 200
+					? 'Syntax error or unexpected response from server.'
+					: 'Unexpected HTTP status from server: ' + httpRequest.status +
+						(httpRequest.statusText ? ' ' + httpRequest.statusText : '') + '.';
+				reportUnconfirmedOutcome(message, httpRequest.responseText);
 			};
 			httpRequest.send("step="+number);
 		}
@@ -724,9 +750,7 @@ $updater->logVersion();
 
 					var text = '';
 					if (typeof response['response'] === 'string') {
-						text = escapeHTML(response['response']);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response['detailedResponseText']) + '</code></pre></details>';
+						text = errorResponse(response);
 					} else {
 						text = 'Unknown files detected within the installation folder. This can be fixed by manually removing (or moving) these files. The following extra files have been found:<ul>';
 						response['response'].forEach(function(file) {
@@ -747,9 +771,7 @@ $updater->logVersion();
 
 					var text = '';
 					if (typeof response['response'] === 'string') {
-						text = escapeHTML(response['response']);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response['detailedResponseText']) + '</code></pre></details>';
+						text = errorResponse(response);
 					} else {
 						text = 'The following places can not be written to:<ul>';
 						response['response'].forEach(function(file) {
@@ -769,9 +791,7 @@ $updater->logVersion();
 					errorStep('step-backup', 3);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-backup', text);
 					}
 				}
@@ -785,9 +805,7 @@ $updater->logVersion();
 					errorStep('step-download', 4);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-download', text);
 					}
 				}
@@ -801,9 +819,7 @@ $updater->logVersion();
 					errorStep('step-verify-integrity', 5);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-verify-integrity', text);
 					}
 				}
@@ -817,9 +833,7 @@ $updater->logVersion();
 					errorStep('step-extract', 6);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-extract', text);
 					}
 				}
@@ -833,9 +847,7 @@ $updater->logVersion();
 					errorStep('step-enable-maintenance', 7);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-enable-maintenance', text);
 					}
 				}
@@ -849,9 +861,7 @@ $updater->logVersion();
 					errorStep('step-entrypoints', 8);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-entrypoints', text);
 					}
 				}
@@ -865,9 +875,7 @@ $updater->logVersion();
 					errorStep('step-delete', 9);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-delete', text);
 					}
 				}
@@ -885,9 +893,7 @@ $updater->logVersion();
 					errorStep('step-move', 10);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-move', text);
 					}
 				}
@@ -901,9 +907,7 @@ $updater->logVersion();
 					errorStep('step-maintenance-mode', 11);
 
 					if(response.response) {
-						var text = escapeHTML(response.response);
-						text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-							escapeHTML(response.detailedResponseText) + '</code></pre></details>';
+						var text = errorResponse(response);
 						addStepText('step-maintenance-mode', text);
 					}
 				}
@@ -923,10 +927,10 @@ $updater->logVersion();
 					window.location.href = nextcloudUrl;
 				} else {
 					errorStep('step-done', 12);
-					var text = escapeHTML(response.response);
-					text += '<br><details><summary>Show detailed response</summary><pre><code>' +
-						escapeHTML(response.detailedResponseText) + '</code></pre></details>';
-					addStepText('step-done', text);
+					if (response.response) {
+						var text = errorResponse(response);
+						addStepText('step-done', text);
+					}
 				}
 			},
 		};
