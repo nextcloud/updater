@@ -1,6 +1,6 @@
 {
 	"require-dev": {
-		"behat/behat": "^3.19"
+		"behat/behat": "^4.1"
 	},
 	"config": {
 		"platform": {
