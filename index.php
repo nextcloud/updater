@@ -28,6 +28,11 @@ class Updater {
 	/** @var int */
 	public const LAST_STEP = 12;
 
+	/**
+	 * DER encoded DigestInfo prefix for SHA-512, see RFC 8017, section 9.2, note 1
+	 */
+	private const SHA512_DIGEST_INFO_PREFIX = '3051300d060960864801650304020305000440';
+
 	/** @var non-empty-string */
 	private readonly string $nextcloudDir;
 
@@ -922,18 +927,61 @@ NY/nARy4Oi4uOe88SuWITj9KhrFmEvrUlgM8FvoXA1ldrR7KiEg=
 -----END CERTIFICATE-----
 EOF;
 
-		$validSignature = openssl_verify(
-			file_get_contents($this->getDownloadedFilePath()),
+		$validSignature = self::isValidSha512RsaSignature(
+			$this->getDownloadedFilePath(),
 			base64_decode($signature),
-			$certificate,
-			OPENSSL_ALGO_SHA512
-		) === 1;
+			$certificate
+		);
 
 		if ($validSignature === false) {
 			throw new \Exception('Signature of update is not valid');
 		}
 
 		$this->silentLog('[info] end of verifyIntegrity()');
+	}
+
+	/**
+	 * Verifies an RSA PKCS#1 v1.5 signature with SHA-512 (the scheme used by
+	 * openssl_verify() with OPENSSL_ALGO_SHA512) without reading the whole
+	 * file into memory.
+	 *
+	 * openssl_verify() needs the complete signed data as one string, so it
+	 * requires more memory than the size of the downloaded archive. Instead,
+	 * the file is hashed in chunks with hash_file() and the signature is
+	 * verified as described in RFC 8017, section 8.2.2: the RSA public key
+	 * operation turns the signature back into the encoded message, which is
+	 * then compared byte by byte with the expected encoding of the digest
+	 * (DigestInfo prefix + SHA-512 hash). Nothing from the decrypted
+	 * signature is parsed.
+	 *
+	 * @throws \Exception
+	 */
+	private static function isValidSha512RsaSignature(string $filePath, string $signature, string $certificate): bool {
+		$publicKey = openssl_pkey_get_public($certificate);
+		if ($publicKey === false) {
+			throw new \Exception('Could not read the public key of the signing certificate');
+		}
+
+		$keyDetails = openssl_pkey_get_details($publicKey);
+		if ($keyDetails === false || $keyDetails['type'] !== OPENSSL_KEYTYPE_RSA) {
+			throw new \Exception('The signing certificate does not contain an RSA public key');
+		}
+
+		// Applies the RSA public key operation, then checks and strips the
+		// PKCS#1 v1.5 signature padding (0x00 0x01 0xFF ... 0xFF 0x00).
+		$encodedMessage = '';
+		if (!openssl_public_decrypt($signature, $encodedMessage, $publicKey, OPENSSL_PKCS1_PADDING)) {
+			return false;
+		}
+
+		$digest = hash_file('sha512', $filePath, true);
+		if ($digest === false) {
+			throw new \Exception('Could not calculate the hash of the downloaded file');
+		}
+
+		$expectedMessage = hex2bin(self::SHA512_DIGEST_INFO_PREFIX) . $digest;
+
+		return hash_equals($expectedMessage, $encodedMessage);
 	}
 
 	private function getSignatureFromUpdater(): string {
