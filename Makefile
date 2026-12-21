@@ -29,6 +29,9 @@ test-cli: test/vendor
 test-web:
 	node --test tests/web-response.test.js
 
+test-signature:
+	php tests/signatureVerification.php
+
 test-stable26: test/vendor
 	cd tests && ../vendor/bin/behat features/stable26.feature
 
