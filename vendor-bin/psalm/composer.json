@@ -1,6 +1,6 @@
 {
 	"require": {
-		"vimeo/psalm": "^5.26"
+		"vimeo/psalm": "^7.58"
 	},
 	"config": {
 		"platform": {
